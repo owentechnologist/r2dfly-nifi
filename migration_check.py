@@ -23,7 +23,7 @@ Examples:
 
 The report suggests a copy tool, RedisShake or r2dfly-nifi (Appendix B), with the
 reasons for each and the limits that apply to this source. The r2dfly facts match
-r2dfly commit 6afad17 (29 October 2026).
+r2dfly release r2dfly-A-016 (12 December 2026).
 
 Option --shake-config SHAKE_TOML checks a RedisShake config for filters that
 silently drop data (for example allow_command_group used as a type filter).
@@ -348,7 +348,7 @@ TYPE_RULES = {
     "tdis-type":   ("stop",  "T-Digest keys found", "T-Digest data cannot move to Dragonfly 2.x.", ["ts", "stops"], ALL),
     "graphdata":   ("stop",  "Graph keys found", "Graph data cannot move to Dragonfly 2.x.", ["graph", "stops"], ALL),
     "vectorset":   ("action","Vector set keys found", "Move vectors into hashes with an FT VECTOR index.", ["vector"], ALL),
-    "array":       ("stop",  "Array keys found", "Dragonfly 2.x has no array type (ARSET and the other AR* commands), so this data cannot move to it (not covered in the guide).",
+    "array":       ("stop",  "Array keys found", "Dragonfly 2.x has no array type (ARSET and the other AR* commands), so this data cannot move to it.",
                     ["audit"], ALL),
 }
 NATIVE_TYPES = {"string", "list", "set", "zset", "hash", "stream", "none"}
@@ -856,8 +856,8 @@ def analyze_shake(cfg, src, f, path):
 # Tool suggestion: RedisShake or r2dfly-nifi (Appendix B)
 # --------------------------------------------------------------------------
 FIELD_TTL_CMDS = {"hexpire", "hpexpire", "hexpireat", "hpexpireat", "hpersist", "hsetex", "hgetex"}
-# Facts below match r2dfly at commit 6afad17 (29 October 2026) and its verified-behavior page.
-R2DFLY_VERSION = "6afad17 (29 October 2026)"
+# Facts below match r2dfly at release r2dfly-A-016 (12 December 2026) and its verified-behavior page.
+R2DFLY_VERSION = "r2dfly-A-016 (12 December 2026)"
 
 
 def suggest_tool(src, tgt, f, shake_cfg=None):
