@@ -676,7 +676,7 @@ def assess(src, tgt, src_uri, f):
     if tgt["maxmemory"] and used > tgt["maxmemory"]:
         f.add("stop", "Target maxmemory is smaller than the source data",
               f"Source used_memory {used:,} bytes > target maxmemory {tgt['maxmemory']:,} bytes. "
-              "Resize the target (not covered in the guide).", ["audit"], (2, 3))
+              "Resize the target. See Chapter 3, Size the target.", ["audit"], (2, 3))
 
     # ---- Cache vs durable hint
     policy = src["config"].get("maxmemory-policy", "")
@@ -1040,7 +1040,7 @@ def print_report(src, tgt, src_uri, tgt_uri, f):
     print()
     print("-" * w)
     print(f"Copy tool: {src.get('tool_suggestion', 'RedisShake')}")
-    print(f"(r2dfly facts as of commit {R2DFLY_VERSION}; this section does not change any pattern status)")
+    print(f"(r2dfly facts as of release {R2DFLY_VERSION}; this section does not change any pattern status)")
     print("-" * w)
     def bullets(title, items, marker_for=None):
         if not items:
