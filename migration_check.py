@@ -341,8 +341,10 @@ TYPE_RULES = {
                     ["modules", "tools", "appb_better"], ALL),
     "topk-type":   ("check", "Top-K keys found", "A Top-K DUMP payload can fail RESTORE. Rebuild with TOPK.RESERVE and TOPK.ADD, or let r2dfly rebuild exact counts.",
                     ["modules", "tools", "appb_better"], (2, 3)),
-    "mbbloom--":   ("check", "Bloom filter keys found", "Bloom options EXPANSION and NONSCALING are unsupported. Test the load.", ["modules"], (2, 3)),
-    "mbbloomcf":   ("check", "Cuckoo filter keys found", "Test the load. Rebuild the filter if it fails.", ["modules"], (2, 3)),
+    "mbbloom--":   ("stop",  "Bloom filter keys found", "Dragonfly 2.x rejects RedisBloom Bloom payloads, and a filter does not keep its items, so this data cannot move to it. Create new filters and refill them from your source data. EXPANSION and NONSCALING are unsupported.",
+                    ["modules"], (2, 3)),
+    "mbbloomcf":   ("stop",  "Cuckoo filter keys found", "Dragonfly 2.x rejects RedisBloom Cuckoo payloads, and a filter does not keep its items, so this data cannot move to it. Create new filters and refill them from your source data.",
+                    ["modules"], (2, 3)),
     "cmsk-type":   ("stop",  "Count-Min Sketch keys found", "Dragonfly 2.x rejects RedisBloom Count-Min Sketch payloads, and a sketch keeps only counters, so this data cannot move to it. Create empty sketches with CMS.INITBYDIM and count again.",
                     ["modules"], (2, 3)),
     "tsdb-type":   ("stop",  "Time series keys found", "Time series data cannot move to Dragonfly 2.x.", ["ts", "stops"], ALL),
@@ -352,6 +354,8 @@ TYPE_RULES = {
     "array":       ("stop",  "Array keys found", "Dragonfly 2.x has no array type (ARSET and the other AR* commands), so this data cannot move to it.",
                     ["audit"], ALL),
 }
+# RedisBloom types that cannot move from Redis. A Dragonfly source can copy them with r2dfly.
+BLOOM_TYPES = ("mbbloom--", "mbbloomcf", "cmsk-type")
 NATIVE_TYPES = {"string", "list", "set", "zset", "hash", "stream", "none"}
 
 
@@ -600,6 +604,8 @@ def assess(src, tgt, src_uri, f):
         rule = TYPE_RULES.get(tname)
         if rule:
             sev, title, detail, refs, pats = rule
+            if tname in BLOOM_TYPES and "dragonfly_version" in src.get("server_info", {}):
+                sev, detail = "check", "r2dfly copies these keys from Dragonfly to Dragonfly. Test the copy."
             f.add(sev, f"{title}: {n} in sample", detail, refs, pats)
         else:
             f.add("action", f"Unknown key type '{tname}': {n} in sample",
