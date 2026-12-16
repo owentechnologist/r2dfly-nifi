@@ -23,7 +23,7 @@ Examples:
 
 The report suggests a copy tool, RedisShake or r2dfly-nifi (Appendix B), with the
 reasons for each and the limits that apply to this source. The r2dfly facts match
-r2dfly commit 6afad17 (29 October 2026).
+r2dfly release r2dfly-A-016 (12 December 2026).
 
 Option --shake-config SHAKE_TOML checks a RedisShake config for filters that
 silently drop data (for example allow_command_group used as a type filter).
@@ -341,16 +341,21 @@ TYPE_RULES = {
                     ["modules", "tools", "appb_better"], ALL),
     "topk-type":   ("check", "Top-K keys found", "A Top-K DUMP payload can fail RESTORE. Rebuild with TOPK.RESERVE and TOPK.ADD, or let r2dfly rebuild exact counts.",
                     ["modules", "tools", "appb_better"], (2, 3)),
-    "mbbloom--":   ("check", "Bloom filter keys found", "Bloom options EXPANSION and NONSCALING are unsupported. Test the load.", ["modules"], (2, 3)),
-    "mbbloomcf":   ("check", "Cuckoo filter keys found", "Test the load. Rebuild the filter if it fails.", ["modules"], (2, 3)),
-    "cmsk-type":   ("check", "Count-Min Sketch keys found", "Test the load.", ["modules"], (2, 3)),
+    "mbbloom--":   ("stop",  "Bloom filter keys found", "Dragonfly 2.x rejects RedisBloom Bloom payloads, and a filter does not keep its items, so this data cannot move to it. Create new filters and refill them from your source data. EXPANSION and NONSCALING are unsupported.",
+                    ["modules"], (2, 3)),
+    "mbbloomcf":   ("stop",  "Cuckoo filter keys found", "Dragonfly 2.x rejects RedisBloom Cuckoo payloads, and a filter does not keep its items, so this data cannot move to it. Create new filters and refill them from your source data.",
+                    ["modules"], (2, 3)),
+    "cmsk-type":   ("stop",  "Count-Min Sketch keys found", "Dragonfly 2.x rejects RedisBloom Count-Min Sketch payloads, and a sketch keeps only counters, so this data cannot move to it. Create empty sketches with CMS.INITBYDIM and count again.",
+                    ["modules"], (2, 3)),
     "tsdb-type":   ("stop",  "Time series keys found", "Time series data cannot move to Dragonfly 2.x.", ["ts", "stops"], ALL),
     "tdis-type":   ("stop",  "T-Digest keys found", "T-Digest data cannot move to Dragonfly 2.x.", ["ts", "stops"], ALL),
     "graphdata":   ("stop",  "Graph keys found", "Graph data cannot move to Dragonfly 2.x.", ["graph", "stops"], ALL),
     "vectorset":   ("action","Vector set keys found", "Move vectors into hashes with an FT VECTOR index.", ["vector"], ALL),
-    "array":       ("stop",  "Array keys found", "Dragonfly 2.x has no array type (ARSET and the other AR* commands), so this data cannot move to it (not covered in the guide).",
+    "array":       ("stop",  "Array keys found", "Dragonfly 2.x has no array type (ARSET and the other AR* commands), so this data cannot move to it.",
                     ["audit"], ALL),
 }
+# RedisBloom types that cannot move from Redis. A Dragonfly source can copy them with r2dfly.
+BLOOM_TYPES = ("mbbloom--", "mbbloomcf", "cmsk-type")
 NATIVE_TYPES = {"string", "list", "set", "zset", "hash", "stream", "none"}
 
 
@@ -599,6 +604,8 @@ def assess(src, tgt, src_uri, f):
         rule = TYPE_RULES.get(tname)
         if rule:
             sev, title, detail, refs, pats = rule
+            if tname in BLOOM_TYPES and "dragonfly_version" in src.get("server_info", {}):
+                sev, detail = "check", "r2dfly copies these keys from Dragonfly to Dragonfly. Test the copy."
             f.add(sev, f"{title}: {n} in sample", detail, refs, pats)
         else:
             f.add("action", f"Unknown key type '{tname}': {n} in sample",
@@ -675,7 +682,7 @@ def assess(src, tgt, src_uri, f):
     if tgt["maxmemory"] and used > tgt["maxmemory"]:
         f.add("stop", "Target maxmemory is smaller than the source data",
               f"Source used_memory {used:,} bytes > target maxmemory {tgt['maxmemory']:,} bytes. "
-              "Resize the target (not covered in the guide).", ["audit"], (2, 3))
+              "Resize the target. See Chapter 3, Size the target.", ["audit"], (2, 3))
 
     # ---- Cache vs durable hint
     policy = src["config"].get("maxmemory-policy", "")
@@ -856,8 +863,8 @@ def analyze_shake(cfg, src, f, path):
 # Tool suggestion: RedisShake or r2dfly-nifi (Appendix B)
 # --------------------------------------------------------------------------
 FIELD_TTL_CMDS = {"hexpire", "hpexpire", "hexpireat", "hpexpireat", "hpersist", "hsetex", "hgetex"}
-# Facts below match r2dfly at commit 6afad17 (29 October 2026) and its verified-behavior page.
-R2DFLY_VERSION = "6afad17 (29 October 2026)"
+# Facts below match r2dfly at release r2dfly-A-016 (12 December 2026) and its verified-behavior page.
+R2DFLY_VERSION = "r2dfly-A-016 (12 December 2026)"
 
 
 def suggest_tool(src, tgt, f, shake_cfg=None):
@@ -1039,7 +1046,7 @@ def print_report(src, tgt, src_uri, tgt_uri, f):
     print()
     print("-" * w)
     print(f"Copy tool: {src.get('tool_suggestion', 'RedisShake')}")
-    print(f"(r2dfly facts as of commit {R2DFLY_VERSION}; this section does not change any pattern status)")
+    print(f"(r2dfly facts as of release {R2DFLY_VERSION}; this section does not change any pattern status)")
     print("-" * w)
     def bullets(title, items, marker_for=None):
         if not items:
